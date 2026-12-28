@@ -274,8 +274,9 @@ void ggml_metal_synchronize(ggml_metal_t ctx) {
                 if (status == MTLCommandBufferStatusError) {
                     GGML_LOG_ERROR("error: %s\n", [[cmd_buf error].localizedDescription UTF8String]);
                 }
-                ctx->has_error = true;
-                return;
+                // what this buffer computed was never written, and the caller is not told: end here, before a wrong
+                // result is read, and let the supervisor (launchd) start the process again
+                GGML_ABORT("a Metal command buffer failed");
             }
         }
     }
@@ -292,14 +293,8 @@ void ggml_metal_synchronize(ggml_metal_t ctx) {
                     GGML_LOG_ERROR("error: %s\n", [[cmd_buf error].localizedDescription UTF8String]);
                 }
 
-                // release this and all remaining command buffers before returning
-                for (size_t j = i; j < ctx->cmd_bufs_ext.count; ++j) {
-                    [ctx->cmd_bufs_ext[j] release];
-                }
-                [ctx->cmd_bufs_ext removeAllObjects];
-
-                ctx->has_error = true;
-                return;
+                // as above
+                GGML_ABORT("a Metal command buffer failed");
             }
 
             [cmd_buf release];
